@@ -1,7 +1,7 @@
 import axios from 'axios'
 
 const api = axios.create({
-  baseURL: '/api/v1',
+  baseURL: '/competition/api/v1',
   headers: { 'Content-Type': 'application/json' },
 })
 
