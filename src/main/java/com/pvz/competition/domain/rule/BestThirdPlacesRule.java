@@ -1,0 +1,41 @@
+package com.pvz.competition.domain.rule;
+
+import com.pvz.competition.domain.model.Player;
+import com.pvz.competition.domain.stage.Group;
+
+import java.util.*;
+
+/**
+ * 最佳第三名晋级规则
+ */
+public class BestThirdPlacesRule implements AdvancementRule {
+    private final int numberOfThirdPlaces;
+    private final Map<Group, List<Player>> groupRankings;
+
+    public BestThirdPlacesRule(int numberOfThirdPlaces, Map<Group, List<Player>> groupRankings) {
+        this.numberOfThirdPlaces = numberOfThirdPlaces;
+        this.groupRankings = groupRankings;
+    }
+
+    public int getNumberOfThirdPlaces() { return numberOfThirdPlaces; }
+
+    @Override
+    public List<Player> getAdvancingPlayers(List<Player> rankedPlayers) {
+        List<Player> thirdPlaces = new ArrayList<>();
+        for (List<Player> rankings : groupRankings.values()) {
+            if (rankings.size() >= 3) {
+                thirdPlaces.add(rankings.get(2));
+            }
+        }
+
+        thirdPlaces.sort(Comparator.comparingInt(p -> rankedPlayers.indexOf(p)));
+
+        int n = Math.min(numberOfThirdPlaces, thirdPlaces.size());
+        return thirdPlaces.subList(0, n);
+    }
+
+    @Override
+    public String toString() {
+        return "最佳" + numberOfThirdPlaces + "个第三名晋级";
+    }
+}
