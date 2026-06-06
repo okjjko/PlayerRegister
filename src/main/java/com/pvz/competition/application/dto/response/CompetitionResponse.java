@@ -7,6 +7,8 @@ public record CompetitionResponse(
         UUID id,
         String name,
         String status,
+        String visibility,
+        UUID creatorId,
         List<StageSummaryResponse> stages,
         List<PlayerResponse> registeredPlayers
 ) {}

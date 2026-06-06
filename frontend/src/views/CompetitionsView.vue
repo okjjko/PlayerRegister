@@ -3,8 +3,10 @@ import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { competitionApi, playerApi } from '../api'
 import type { Competition, Player } from '../api'
+import { useAuthStore } from '../stores/auth'
 
 const router = useRouter()
+const auth = useAuthStore()
 const competitions = ref<Competition[]>([])
 const players = ref<Player[]>([])
 const showCreate = ref(false)
@@ -20,6 +22,11 @@ async function createCompetition() {
   competitions.value.push(comp)
   newComp.value = { name: '' }
   showCreate.value = false
+}
+
+async function publishComp(id: string) {
+  await competitionApi.publish(id)
+  competitions.value = await competitionApi.list()
 }
 
 const statusLabel: Record<string, string> = {
@@ -41,7 +48,8 @@ const statusClass: Record<string, string> = {
   <div>
     <div class="flex items-center justify-between mb-6">
       <h1 class="text-2xl font-bold text-white">赛事管理</h1>
-      <button @click="showCreate = true" class="rounded-lg bg-amber-500 px-4 py-2 text-sm font-medium text-black hover:bg-amber-400 transition-colors">
+      <button v-if="auth.isOrganizer || auth.isAdmin" @click="showCreate = true"
+              class="rounded-lg bg-amber-500 px-4 py-2 text-sm font-medium text-black hover:bg-amber-400 transition-colors">
         + 新建赛事
       </button>
     </div>
@@ -66,11 +74,21 @@ const statusClass: Record<string, string> = {
             <div class="mt-1 flex gap-4 text-xs text-white/30">
               <span>{{ comp.registeredPlayers.length }} 名选手</span>
               <span>{{ comp.stages.length }} 个阶段</span>
+              <span :class="comp.visibility === 'PUBLIC' ? 'text-emerald-400/50' : 'text-white/20'">
+                {{ comp.visibility === 'PUBLIC' ? '已公布' : '私有' }}
+              </span>
             </div>
           </div>
-          <span class="rounded-full px-3 py-1 text-xs font-medium" :class="statusClass[comp.status] || 'bg-white/[.06] text-white/40'">
-            {{ statusLabel[comp.status] || comp.status }}
-          </span>
+          <div class="flex items-center gap-2">
+            <button v-if="comp.visibility === 'PRIVATE' && (auth.isAdmin || auth.user?.id === comp.creatorId)"
+                    @click.stop="publishComp(comp.id)"
+                    class="rounded-lg bg-emerald-500/10 px-3 py-1 text-xs text-emerald-400 hover:bg-emerald-500/20 transition-colors">
+              公布
+            </button>
+            <span class="rounded-full px-3 py-1 text-xs font-medium" :class="statusClass[comp.status] || 'bg-white/[.06] text-white/40'">
+              {{ statusLabel[comp.status] || comp.status }}
+            </span>
+          </div>
         </div>
 
         <!-- 阶段概览 -->

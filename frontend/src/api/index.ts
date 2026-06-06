@@ -5,7 +5,49 @@ const api = axios.create({
   headers: { 'Content-Type': 'application/json' },
 })
 
+// 请求拦截：自动附加凭证
+api.interceptors.request.use(config => {
+  const cred = localStorage.getItem('credential')
+  if (cred) {
+    config.headers['X-Credential'] = cred
+  }
+  return config
+})
+
+// 响应拦截：401 时清除凭证
+api.interceptors.response.use(
+  response => response,
+  error => {
+    if (error.response?.status === 401) {
+      localStorage.removeItem('credential')
+      // 如果不在登录页，跳转
+      if (window.location.pathname !== '/login') {
+        window.location.href = '/login'
+      }
+    }
+    return Promise.reject(error)
+  }
+)
+
 // === 类型定义 ===
+
+export interface UserResponse {
+  id: string
+  displayName: string | null
+  role: string
+}
+
+export interface ApplicationResponse {
+  id: string
+  reason: string
+  contact: string | null
+  status: string
+  credential: string | null
+  reviewNote: string | null
+  reviewedBy: string | null
+  reviewedAt: string | null
+  createdAt: string
+}
 
 export interface Venue {
   id: string
@@ -32,6 +74,8 @@ export interface Competition {
   id: string
   name: string
   status: string
+  visibility: string
+  creatorId: string | null
   stages: StageSummary[]
   registeredPlayers: Player[]
 }
@@ -63,6 +107,26 @@ export interface Registration {
 }
 
 // === API 调用 ===
+
+// 认证
+export const authApi = {
+  login: (credential: string) =>
+    api.post<UserResponse>('/auth/login', { credential }).then(r => r.data),
+  activate: (credential: string, displayName: string) =>
+    api.post<UserResponse>('/auth/activate', { credential, displayName }).then(r => r.data),
+}
+
+// 权限申请
+export const applicationApi = {
+  submit: (data: { reason: string; contact?: string }) =>
+    api.post<ApplicationResponse>('/applications', data).then(r => r.data),
+  get: (id: string) =>
+    api.get<ApplicationResponse>(`/applications/${id}`).then(r => r.data),
+  list: (status?: string) =>
+    api.get<ApplicationResponse[]>('/applications', { params: status ? { status } : {} }).then(r => r.data),
+  review: (id: string, data: { approved: boolean; reviewNote?: string }) =>
+    api.post<ApplicationResponse>(`/applications/${id}/review`, data).then(r => r.data),
+}
 
 // CSV 导入
 export interface CsvImportResult {
@@ -134,6 +198,7 @@ export const competitionApi = {
     api.post<Competition>(`/competitions/${id}/register`, { playerId }).then(r => r.data),
   start: (id: string) => api.post<Competition>(`/competitions/${id}/start`).then(r => r.data),
   advance: (id: string) => api.post<Competition>(`/competitions/${id}/advance`).then(r => r.data),
+  publish: (id: string) => api.post<Competition>(`/competitions/${id}/publish`).then(r => r.data),
   rankings: (id: string) => api.get<Player[]>(`/competitions/${id}/rankings`).then(r => r.data),
 }
 

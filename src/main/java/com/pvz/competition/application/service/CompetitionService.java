@@ -8,6 +8,7 @@ import com.pvz.competition.application.dto.request.RegisterPlayerRequest;
 import com.pvz.competition.application.dto.response.*;
 import com.pvz.competition.domain.Competition;
 import com.pvz.competition.domain.model.Player;
+import com.pvz.competition.domain.model.enums.CompetitionVisibility;
 import com.pvz.competition.domain.model.enums.GroupAssignmentStrategy;
 import com.pvz.competition.domain.model.enums.MatchFormat;
 import com.pvz.competition.domain.rule.TopNRule;
@@ -18,6 +19,7 @@ import com.pvz.competition.infrastructure.persistence.mapper.StageMapper;
 import com.pvz.competition.infrastructure.persistence.repository.CompetitionRepository;
 import com.pvz.competition.infrastructure.persistence.repository.CompetitionStageRepository;
 import com.pvz.competition.infrastructure.persistence.repository.PlayerRepository;
+import com.pvz.competition.interfaces.rest.auth.AuthContext;
 import jakarta.persistence.EntityNotFoundException;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -57,22 +59,47 @@ public class CompetitionService {
     public CompetitionResponse createCompetition(CreateCompetitionRequest request) {
         CompetitionEntity entity = new CompetitionEntity();
         entity.setName(request.name());
+        // 设置创建者为当前用户
+        if (AuthContext.isAuthenticated()) {
+            entity.setCreatorId(AuthContext.get().id());
+        }
         entity = competitionRepository.save(entity);
         return toResponse(entity);
     }
 
     @Transactional(readOnly = true)
     public List<CompetitionResponse> listCompetitions() {
-        return competitionRepository.findAll().stream().map(this::toResponse).toList();
+        UserResponse currentUser = AuthContext.get();
+        return competitionRepository.findAll().stream()
+                .filter(e -> isVisibleTo(e, currentUser))
+                .map(this::toResponse)
+                .toList();
     }
 
     @Transactional(readOnly = true)
     public CompetitionResponse getCompetition(UUID id) {
-        return toResponse(findOrThrow(id));
+        CompetitionEntity entity = findOrThrow(id);
+        UserResponse currentUser = AuthContext.get();
+        if (!isVisibleTo(entity, currentUser)) {
+            throw new EntityNotFoundException("赛事不存在: " + id);
+        }
+        return toResponse(entity);
+    }
+
+    /**
+     * 公布赛事（仅创建者或管理员）
+     */
+    public CompetitionResponse publishCompetition(UUID id) {
+        CompetitionEntity comp = findOrThrow(id);
+        checkOwnership(comp);
+        comp.setVisibility(CompetitionVisibility.PUBLIC);
+        comp = competitionRepository.save(comp);
+        return toResponse(comp);
     }
 
     public StageSummaryResponse addStage(UUID competitionId, CreateStageRequest request) {
         CompetitionEntity comp = findOrThrow(competitionId);
+        checkOwnership(comp);
 
         CompetitionStageEntity stageEntity = switch (request.stageType().toUpperCase()) {
             case "GROUP" -> {
@@ -119,6 +146,7 @@ public class CompetitionService {
 
     public CompetitionResponse openRegistration(UUID competitionId) {
         CompetitionEntity comp = findOrThrow(competitionId);
+        checkOwnership(comp);
         comp.setStatus(com.pvz.competition.domain.model.enums.CompetitionStatus.REGISTRATION);
         comp = competitionRepository.save(comp);
         return toResponse(comp);
@@ -126,6 +154,7 @@ public class CompetitionService {
 
     public CompetitionResponse registerPlayer(UUID competitionId, RegisterPlayerRequest request) {
         CompetitionEntity comp = findOrThrow(competitionId);
+        checkOwnership(comp);
         PlayerEntity player = playerService.findOrThrow(request.playerId());
         comp.getRegisteredPlayers().add(player);
         comp = competitionRepository.save(comp);
@@ -134,6 +163,7 @@ public class CompetitionService {
 
     public CompetitionResponse startCompetition(UUID competitionId) {
         CompetitionEntity comp = findOrThrow(competitionId);
+        checkOwnership(comp);
 
         // 构建领域对象执行业务逻辑
         Competition domain = competitionMapper.toDomain(comp);
@@ -158,6 +188,7 @@ public class CompetitionService {
 
     public CompetitionResponse advanceToNextStage(UUID competitionId) {
         CompetitionEntity comp = findOrThrow(competitionId);
+        checkOwnership(comp);
         Competition domain = competitionMapper.toDomain(comp);
         for (CompetitionStageEntity se : comp.getStages()) {
             CompetitionStage stage = stageMapper.toDomain(se);
@@ -201,7 +232,8 @@ public class CompetitionService {
                 .map(p -> new PlayerResponse(p.getId(), p.getName(), p.getTeam(), p.getContact()))
                 .toList();
         return new CompetitionResponse(entity.getId(), entity.getName(),
-                entity.getStatus().name(), stages, players);
+                entity.getStatus().name(), entity.getVisibility().name(),
+                entity.getCreatorId(), stages, players);
     }
 
     private String getStageType(CompetitionStageEntity e) {
@@ -210,5 +242,40 @@ public class CompetitionService {
         if (e instanceof SwissStageEntity) return "SWISS";
         if (e instanceof RoundRobinStageEntity) return "ROUND_ROBIN";
         return "UNKNOWN";
+    }
+
+    /**
+     * 可见性判断：PUBLIC 对所有人可见；PRIVATE 仅创建者和管理员可见
+     */
+    private boolean isVisibleTo(CompetitionEntity entity, UserResponse currentUser) {
+        if (entity.getVisibility() == CompetitionVisibility.PUBLIC) {
+            return true;
+        }
+        // 未登录用户看不到 PRIVATE
+        if (currentUser == null) {
+            return false;
+        }
+        // 管理员可见全部
+        if ("ADMIN".equals(currentUser.role())) {
+            return true;
+        }
+        // 创建者可见自己的
+        return currentUser.id().equals(entity.getCreatorId());
+    }
+
+    /**
+     * 所有权校验：管理员或创建者才能操作
+     */
+    private void checkOwnership(CompetitionEntity comp) {
+        UserResponse currentUser = AuthContext.get();
+        if (currentUser == null) {
+            throw new IllegalStateException("未认证，无法操作");
+        }
+        if ("ADMIN".equals(currentUser.role())) {
+            return;
+        }
+        if (!currentUser.id().equals(comp.getCreatorId())) {
+            throw new IllegalStateException("无权操作该赛事");
+        }
     }
 }
