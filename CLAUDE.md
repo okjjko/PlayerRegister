@@ -35,7 +35,7 @@ cd frontend && npm run build
 ```
 com.pvz.competition
 ├── domain/                  (纯 Java，无框架注解)
-│   ├── model/               Venue, Track, Player, Match 等实体 + enums/
+│   ├── model/               Venue, Track, Player, PlayerRegistration, Match, MatchResult, Score 等实体 + enums/
 │   ├── stage/               CompetitionStage 继承体系 + Group
 │   ├── bracket/             BracketTree, BracketNode
 │   ├── rule/                AdvancementRule 及实现
@@ -49,7 +49,7 @@ com.pvz.competition
 │   ├── service/             @Transactional 业务编排
 │   ├── dto/request/         入参 DTO（带 @Valid）
 │   ├── dto/response/        出参 DTO
-│   └── event/               Spring ApplicationEvent
+│   └── event/               (预留，暂无事件类)
 └── interfaces/
     └── rest/                @RestController + CORS + 全局异常处理
 ```
@@ -62,12 +62,14 @@ com.pvz.competition
 
 | 路径前缀 | 说明 |
 |----------|------|
-| `/api/v1/venues` | 场地管理（含赛道） |
-| `/api/v1/players` | 选手管理 |
-| `/api/v1/tracks/{id}/register` | 报名 |
-| `/api/v1/registrations/{id}` | 确认/取消报名 |
-| `/api/v1/competitions` | 赛事管理（含阶段、报名、开始、晋级） |
-| `/api/v1/matches` | 比赛管理（开始、记录结果） |
+| `/api/v1/venues` | 场地 CRUD + 赛道管理（`POST /venues/{id}/tracks`） |
+| `/api/v1/players` | 选手 CRUD（含 `DELETE`） |
+| `/api/v1/tracks/{id}/register` | 选手报名 |
+| `/api/v1/tracks/{trackId}/registrations` | 查询赛道报名列表 |
+| `/api/v1/registrations/{id}/confirm` | 确认报名 |
+| `/api/v1/registrations/{id}/cancel` | 取消报名 |
+| `/api/v1/competitions` | 赛事管理（阶段、开放报名、报名、开始、晋级、排名） |
+| `/api/v1/matches` | 比赛管理（查询、开始、记录结果） |
 
 ## Design Patterns
 

@@ -64,6 +64,29 @@ export interface Registration {
 
 // === API 调用 ===
 
+// CSV 导入
+export interface CsvImportResult {
+  totalRows: number
+  successCount: number
+  failedCount: number
+  imported: ImportedPlayerResult[]
+  errors: ImportRowError[]
+}
+
+export interface ImportedPlayerResult {
+  rowNumber: number
+  playerId: string
+  name: string
+  team: string | null
+  registrationId: string
+}
+
+export interface ImportRowError {
+  rowNumber: number
+  rowData: string
+  reason: string
+}
+
 // 场地
 export const venueApi = {
   list: () => api.get<Venue[]>('/venues').then(r => r.data),
@@ -90,6 +113,13 @@ export const registrationApi = {
   confirm: (id: string) => api.put<Registration>(`/registrations/${id}/confirm`).then(r => r.data),
   cancel: (id: string) => api.put<Registration>(`/registrations/${id}/cancel`).then(r => r.data),
   listByTrack: (trackId: string) => api.get<Registration[]>(`/tracks/${trackId}/registrations`).then(r => r.data),
+  importCsv: (trackId: string, file: File) => {
+    const formData = new FormData()
+    formData.append('file', file)
+    return api.post<CsvImportResult>(`/tracks/${trackId}/import-csv`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }).then(r => r.data)
+  },
 }
 
 // 赛事

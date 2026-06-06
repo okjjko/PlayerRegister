@@ -6,7 +6,7 @@
 
 - JDK 17+
 - Maven 3.6+
-- PostgreSQL 14+
+- PostgreSQL 14+（推荐 16）
 - Node.js 18+（前端开发）
 
 ## 后端
@@ -50,21 +50,60 @@ npm run dev
 
 ## REST API
 
+### 场地与赛道
+
 | 路径 | 说明 |
 |------|------|
-| `GET/POST /api/v1/venues` | 场地 CRUD |
+| `GET /api/v1/venues` | 场地列表 |
+| `POST /api/v1/venues` | 创建场地 |
+| `GET /api/v1/venues/{id}` | 场地详情 |
+| `PUT /api/v1/venues/{id}` | 更新场地 |
 | `POST /api/v1/venues/{id}/tracks` | 添加赛道 |
-| `GET/POST /api/v1/players` | 选手 CRUD |
-| `POST /api/v1/tracks/{id}/register` | 选手报名 |
-| `GET/POST /api/v1/competitions` | 赛事 CRUD |
+
+### 选手
+
+| 路径 | 说明 |
+|------|------|
+| `GET /api/v1/players` | 选手列表 |
+| `POST /api/v1/players` | 创建选手 |
+| `GET /api/v1/players/{id}` | 选手详情 |
+| `PUT /api/v1/players/{id}` | 更新选手 |
+| `DELETE /api/v1/players/{id}` | 删除选手 |
+
+### 报名
+
+| 路径 | 说明 |
+|------|------|
+| `POST /api/v1/tracks/{trackId}/register` | 选手报名 |
+| `GET /api/v1/tracks/{trackId}/registrations` | 查询赛道报名列表 |
+| `PUT /api/v1/registrations/{id}/confirm` | 确认报名 |
+| `PUT /api/v1/registrations/{id}/cancel` | 取消报名 |
+
+### 赛事
+
+| 路径 | 说明 |
+|------|------|
+| `GET /api/v1/competitions` | 赛事列表 |
+| `POST /api/v1/competitions` | 创建赛事 |
+| `GET /api/v1/competitions/{id}` | 赛事详情 |
 | `POST /api/v1/competitions/{id}/stages` | 添加阶段 |
+| `POST /api/v1/competitions/{id}/open-registration` | 开放报名 |
+| `POST /api/v1/competitions/{id}/register` | 赛事报名 |
 | `POST /api/v1/competitions/{id}/start` | 开始赛事 |
 | `POST /api/v1/competitions/{id}/advance` | 晋级下一阶段 |
-| `GET/POST /api/v1/matches/{id}` | 比赛管理 |
+| `GET /api/v1/competitions/{id}/rankings` | 查看排名 |
+
+### 比赛
+
+| 路径 | 说明 |
+|------|------|
+| `GET /api/v1/matches/{id}` | 比赛详情 |
+| `POST /api/v1/matches/{id}/start` | 开始比赛 |
+| `POST /api/v1/matches/{id}/result` | 记录比赛结果 |
 
 ## 线上部署（Docker Compose）
 
-项目通过 Docker Compose 部署在 `/root/docker/` 目录下，由服务器上的 Nginx（`/etc/aa_nginx/aa_nginx.conf`）做反向代理。
+项目通过 Docker Compose 部署在 `/root/docker/` 目录下（示例路径，按实际部署环境调整），由服务器上的 Nginx（`/etc/aa_nginx/aa_nginx.conf`）做反向代理。
 
 ### 容器架构
 
@@ -140,7 +179,9 @@ src/main/java/com/pvz/competition/
 │       └── mapper/          Entity ↔ Domain 转换
 ├── application/
 │   ├── service/             业务编排
-│   └── dto/                 请求/响应 DTO
+│   └── dto/
+│       ├── request/         入参 DTO（带 @Valid）
+│       └── response/        出参 DTO
 └── interfaces/
     └── rest/                REST Controller + CORS
 
